@@ -1,6 +1,6 @@
-from ..scene import Scene
+from .base.scene import Scene
 from events.input import BUTTON_TYPES
-from .otp_scene import OTPScene
+from .base.otp_scene import OTPScene
 from ..api_requests import *
 import asyncio
 import wifi
@@ -9,7 +9,7 @@ import errno
 class OnlineOTPScene(OTPScene):
     def __init__(self, *args):
         super().__init__(*args)
-        self.otp_string = "Waiting for connection"
+        self.otp_string = "Connecting"
 
     async def background_task(self):
         self.otp_string = "Waiting for connection"

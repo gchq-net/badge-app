@@ -15,6 +15,7 @@ class GCHQBadgeApp(app.App):
     self.animation_counter = 0
     self.back_time = 0
     self.current_scene_task = None
+    self.background_submit_enabled = False
 
   def set_scene(self, scene):
     self.current_scene = scene(self)
@@ -47,6 +48,9 @@ class GCHQBadgeApp(app.App):
 
   async def background_submit(self):
     while True:
+      if not self.background_submit_enabled:
+        await asyncio.sleep(1)
+        continue
       if not wifi.status():
         wifi.connect()
         print("No WiFi")
@@ -88,7 +92,7 @@ class GCHQBadgeApp(app.App):
       return
     self.draw_background(ctx)
     
-  def draw_background(self, ctx):
+  def draw_background(self, ctx, bottom_text=None):
     pi = math.pi
     ctx.save()
     ctx.rgb(0,0,0).arc(0,0,150, 0, 2*pi, 0).fill()
@@ -99,7 +103,10 @@ class GCHQBadgeApp(app.App):
     ctx.font_size -= 2
 
     ctx.rgb(0,0,0)
-    roundtext(ctx, "GCHQ.NET", 100, True)
+    roundtext(ctx, "GCHQ.NET", 95, True)
+    if bottom_text is None:
+      bottom_text = "Companion App"
+    roundtext(ctx, bottom_text, 95, False)
     ctx.restore()
 
     

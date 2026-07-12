@@ -1,4 +1,4 @@
-from ..scene import Scene
+from .base.scene import Scene
 from events.input import BUTTON_TYPES
 
 class AuthenticationErrorScene(Scene):

@@ -1,7 +1,7 @@
-from ..scene import Scene
+from .scene import Scene
 from events.input import BUTTON_TYPES
 # from .offline_otp_scene import OfflineOTPScene as OTPScene
-from .online_otp_scene import OnlineOTPScene as OTPScene
+from ..online_otp_scene import OnlineOTPScene as OTPScene
 import math
 
 class ErrorScene(Scene):

@@ -1,7 +1,8 @@
-from ..scene import Scene
+from .base.scene import Scene
 from events.input import BUTTON_TYPES
 # from .offline_otp_scene import OfflineOTPScene as OTPScene
 from .online_otp_scene import OnlineOTPScene as OTPScene
+from .upload_scene import UploadScene
 import math
 
 class GCHQMenuScene(Scene):
@@ -12,7 +13,7 @@ class GCHQMenuScene(Scene):
     BUTTON_TYPES["RIGHT"]: ("Login", -math.pi/6, lambda self: self.app.set_scene(OTPScene)), 
     #BUTTON_TYPES["CONFIRM"]: ("Me", math.pi/6, lambda self: self.app.set_scene(OTPScene)), 
     BUTTON_TYPES["CANCEL"]: ("Back", math.pi*7/6, lambda self: self.app.minimise()), 
-    #BUTTON_TYPES["LEFT"]: ("Stats", math.pi*5/6, lambda self: self.app.set_scene(OTPScene)) 
+    BUTTON_TYPES["LEFT"]: ("Upload", math.pi*5/6, lambda self: self.app.set_scene(UploadScene)) 
   }
   async def background_task(self):
     return
@@ -25,22 +26,4 @@ class GCHQMenuScene(Scene):
 
   def draw(self, ctx):
     self.app.draw_background(ctx)
-    
-    for _, action in self.actions.items():
-      ctx.save()
-      ctx.rgb(1,1,1)
-      rot = action[self.ACTION_ROTATION]
-      m = action[self.ACTION_NAME]
-      w = ctx.text_width(m)
-
-      if rot > math.pi/2:
-        off = -45-w
-        rot -= math.pi
-      else:
-        off = 45
-      ctx.rotate(rot)
-      ctx.move_to(off,10)
-      ctx.text(m)
-      ctx.restore()
-
-
+    self.draw_actions(ctx)

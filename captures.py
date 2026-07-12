@@ -1,45 +1,70 @@
 import os, requests, json
 from .auth import *
 from .api_requests import *
+from .version import Version
+from .metadata import app_version
 
-_captures = None
-_capture_file = "gchq.net.json"
-
-def next_capture():
-  global _captures
-  load_captures()
-  if len(_captures) >= 1:
-    return _captures[0]
+_captures_dir    = "/gchq.net/EMF2026/captures"
+_submission_file = "/gchq.net/EMF2026/submissions.json"
 
 def load_captures():
-  global _captures
+  _captures = []
   try:
-    with open(_capture_file, 'r') as f:
-      _captures = json.load(f)
+    files = os.listdir(_captures_dir)
+    files.sort()
+    for file in files:
+      if file.endswith(".json"):
+        with open(os.path.join(_captures_dir, file), 'r') as f:
+          capture = json.load(f)
+          if isinstance(capture, list) and len(capture) == 3:
+            _captures.append(capture)
+            print("Loaded capture: ", capture)
+  except:
+    print("Failed to load captures from ", _captures_dir)
+  return _captures
+
+def load_submissions():
+  try:
+    with open(_submission_file, 'r') as f:
+      submissions = json.load(f)
+      if isinstance(submissions, list):
+        return submissions
   except:
     pass
-  if isinstance(_captures, list):
-    return
-  _captures = []
+  return []
 
-def pop_capture(capture):
+def save_submissions(submissions):
+  try:
+    with open(_submission_file, 'w') as f:
+      json.dump(submissions, f)
+  except:
+    pass
+
+_captures = load_captures()
+_submissions = load_submissions()
+
+
+
+def next_capture():
+  for capture in _captures:
+    if "v" not in capture: continue
+    if Version(capture.get("v")) < "1.0.0": continue
+    if "sn" not in capture: continue
+    if "nonce" not in capture: continue
+    if "mac" not in capture: continue
+
+    if capture.get("mac") not in _submissions:
+      return capture
+  return None
+
+def pop_capture(capture:dict):
   global _captures
   load_captures()
   if len(_captures) >= 1 and _captures[0] == capture:
-    _captures.pop(0)
-    save_captures()
+    _submissions.append(capture.get("mac"))
+    save_submissions(_submissions)
 
-def save_captures(retry=False):
-  global _captures
-  try:
-    with open(_capture_file, 'w') as f:
-      json.dump(_captures)
-  except:
-    try:
-      os.remove(_capture_file)
-    except:
-      if not retry:
-        save_captures(True)
+  url = "/api/badge/capture/"
 
 class CaptureResult:
     SUCCESS = 1
@@ -48,29 +73,17 @@ class CaptureResult:
     ERROR = -1
 
 async def try_submit_capture(capture):
-  print("TESTa")
   url = "/api/badge/capture/"
-  data = {"capture":{"sn": capture[0], "rand": capture[1], "hmac": capture[2]}, "app_rev": "0.1.0", "fw_rev": os.uname()[2]}
-  print("TEST")
+  data = {"capture":{"sn": capture["sn"], "rand": capture["nonce"], "hmac": capture["mac"]}, "app_rev": app_version, "fw_rev": os.uname()[2]}
   try:
-    print("TEST2")
     response = await post(url, json=data)
-    print("TEST3")
-    print(response.text)
     if response.status_code == 200 or response.status_code == 201:
-      print("TEST4")
       pop_capture(capture)
       return CaptureResult.SUCCESS
     if response.status_code == 403:
       return CaptureResult.AUTHENTICATION_FAILURE
     else:
-      print("Returned not 200")
-      pop_capture(capture)
-      print(response.status_code)
-      print(response.text)
       return CaptureResult.UNKNOWN_FAILURE
   except Exception as e:
-    import sys
-    sys.print_exception(e)
     return CaptureResult.ERROR
 
