@@ -57,18 +57,20 @@ class GCHQBadgeApp(app.App):
         if not wifi.wait():
             await asyncio.sleep(2)
             continue
-      capture = next_capture()
-      if capture is None:
+      unsubmitted_captures = captures_get_unsubmitted()
+      if not unsubmitted_captures:
         print("No Captures")
         await asyncio.sleep(10)
         continue
-      if (await try_submit_capture(capture)) != CaptureResult.SUCCESS:
+      # Maximum 10 at a time?
+      to_submit = unsubmitted_captures[:10]
+      if (await try_submit_captures(to_submit)) != CaptureResult.SUCCESS:
         print("Failed to submit capture")
         await asyncio.sleep(10)
         continue
       else:
         print("Submitted capture")
-        eventbus.emit(ShowNotificationEvent("Capture Submitted"))
+        eventbus.emit(ShowNotificationEvent(f"{len(to_submit)} Captures Submitted"))
 
   def update(self, delta):
     self.animation_counter += delta/1000

@@ -70,27 +70,34 @@ NONCE_KEY = "n"
 MAC_KEY = "m"
 EXTRA_DATA_KEY = "e"
 
-def next_capture():
+def capture_validate(capture):
+	try:
+		if VERSION_KEY not in capture: return False
+		if Version(capture.get("v")) < "1.0.0": return False
+		if CAPTURE_DATA_KEY not in capture: return False
+		capture_data = capture[CAPTURE_DATA_KEY]
+		if SERIAL_NO_KEY not in capture_data: return False
+		if NONCE_KEY not in capture_data: return False
+		if MAC_KEY not in capture_data: return False
+		return True
+	except Exception as e:
+		print("failed to check capture: ", e)
+		return False
+
+def captures_get_unsubmitted():
 	_captures = load_captures()
-	print("getting next un-submitted capture")
-	print(_captures)
+	unsubmitted = []
 	for capture in _captures:
-		# print("checking capture: ", capture)
-		try:
-			if VERSION_KEY not in capture: continue
-			if Version(capture.get("v")) < "1.0.0": continue
-			if CAPTURE_DATA_KEY not in capture: continue
-			capture_data = capture[CAPTURE_DATA_KEY]
-			if SERIAL_NO_KEY not in capture_data: continue
-			if NONCE_KEY not in capture_data: continue
-			if MAC_KEY not in capture_data: continue
-			if submission_check_capture(capture): continue
-			# print("got unsubmitted capture: ", capture)
-			return capture
-		except Exception as e:
-			print("failed to check capture: ", e)
-			pass
-	return None
+		if not submission_check_capture(capture):
+			unsubmitted.append(capture)
+	return unsubmitted
+
+def next_capture():
+	unsubmitted_captures = captures_get_unsubmitted()
+	if len(unsubmitted_captures) == 0:
+		print("No un-submitted captures found")
+		return None
+	return unsubmitted_captures[0]
 
 def submission_check_capture(capture: dict):
 	global _submissions
@@ -118,14 +125,17 @@ class CaptureResult:
 		UNKNOWN_FAILURE = -2
 		ERROR = -1
 
-async def try_submit_capture(capture):
-	url = "/api/badge/capture/"
-	capture_data = capture.get(CAPTURE_DATA_KEY, {})
-	data = {"capture":{"sn": capture_data[SERIAL_NO_KEY], "rand": capture_data[NONCE_KEY], "hmac": capture_data[MAC_KEY]}, "app_rev": app_version.as_string(), "fw_rev": os.uname()[2]}
+async def try_submit_captures(captures: list):
+	url = "/api/badge/capture-v2/"
+	data = {"captures" : [], "app_rev": app_version.as_string(), "fw_rev": os.uname()[2]}
+	for capture in captures:
+		capture_data = capture.get(CAPTURE_DATA_KEY, {})
+		data["captures"].append({"sn": capture_data[SERIAL_NO_KEY], "rand": capture_data[NONCE_KEY], "hmac": capture_data[MAC_KEY]})
 	try:
 		response = await post(url, json=data)
 		resp_json = response.json()
-		submission_append_capture(capture, resp_json)
+		for i in range(len(captures)):
+			submission_append_capture(captures[i], resp_json["results"][i])
 		if response.status_code == 200 or response.status_code == 201:
 			return CaptureResult.SUCCESS
 		if response.status_code == 403:
