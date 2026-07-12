@@ -133,15 +133,21 @@ async def try_submit_captures(captures: list):
 		data["captures"].append({"sn": capture_data[SERIAL_NO_KEY], "rand": capture_data[NONCE_KEY], "hmac": capture_data[MAC_KEY]})
 	try:
 		response = await post(url, json=data)
-		resp_json = response.json()
-		for i in range(len(captures)):
-			submission_append_capture(captures[i], resp_json["results"][i])
-		if response.status_code == 200 or response.status_code == 201:
-			return CaptureResult.SUCCESS
 		if response.status_code == 403:
 			return CaptureResult.AUTHENTICATION_FAILURE
-		else:
+		if response.status_code != 200 and response.status_code != 201:
 			return CaptureResult.UNKNOWN_FAILURE
+
+		results = response.json().get("results", [])
+		all_ok = True
+		for i in range(len(captures)):
+			if i >= len(results) or results[i].get("result") != "success":
+				all_ok = False
+				continue
+			submission_append_capture(captures[i], results[i])
+		if all_ok:
+			return CaptureResult.SUCCESS
+		return CaptureResult.UNKNOWN_FAILURE
 	except Exception as e:
 		return CaptureResult.ERROR
 
