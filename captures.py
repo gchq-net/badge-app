@@ -8,82 +8,130 @@ _captures_dir    = "/gchq.net/EMF2026/captures"
 _submission_file = "/gchq.net/EMF2026/submissions.json"
 
 def load_captures():
-  _captures = []
-  try:
-    files = os.listdir(_captures_dir)
-    files.sort()
-    for file in files:
-      if file.endswith(".json"):
-        with open(os.path.join(_captures_dir, file), 'r') as f:
-          capture = json.load(f)
-          if isinstance(capture, list) and len(capture) == 3:
-            _captures.append(capture)
-            print("Loaded capture: ", capture)
-  except:
-    print("Failed to load captures from ", _captures_dir)
-  return _captures
+	_captures = []
+	try:
+		files = os.listdir(_captures_dir)
+		files.sort()
+		for file in files:
+			filepath = _captures_dir + "/" + file
+			if file.endswith(".json"):
+				try:
+					with open(filepath, 'r') as f:
+						capture = json.load(f)
+						_captures.append(capture)
+						print("Loaded capture from " + filepath)
+				except Exception as e:
+					print("Failed to load capture from ", filepath, ":", e)
+	except:
+		print("Failed to load captures from ", _captures_dir)
+	print(_captures)
+	return _captures
 
 def load_submissions():
-  try:
-    with open(_submission_file, 'r') as f:
-      submissions = json.load(f)
-      if isinstance(submissions, list):
-        return submissions
-  except:
-    pass
-  return []
+	try:
+		with open(_submission_file, 'r') as f:
+			submissions = json.load(f)
+			if isinstance(submissions, list):
+				return submissions
+	except:
+		pass
+	return []
 
 def save_submissions(submissions):
-  try:
-    with open(_submission_file, 'w') as f:
-      json.dump(submissions, f)
-  except:
-    pass
+	try:
+		with open(_submission_file, 'w') as f:
+			json.dump(submissions, f)
+	except:
+		pass
 
-_captures = load_captures()
 _submissions = load_submissions()
 
+"""
+Extra data keys for capture dictionary.
+"""
+WIFI_SCAN_KEY = "ws"
+SSID_KEY = "ss"
+BSSID_KEY = "bs"
+CHANNEL_KEY = "ch"
+RSSI_KEY = "rs"
+SECURITY_KEY = "sc"
+HIDDEN_KEY = "hd"
+"""
+End Extra data keys for capture dictionary.
+"""
 
+"""
+Capture dictionary keys.
+"""
+VERSION_KEY = "v"
+CAPTURE_DATA_KEY = "cd"
+SERIAL_NO_KEY = "sn"
+NONCE_KEY = "n"
+MAC_KEY = "m"
+EXTRA_DATA_KEY = "e"
 
 def next_capture():
-  for capture in _captures:
-    if "v" not in capture: continue
-    if Version(capture.get("v")) < "1.0.0": continue
-    if "sn" not in capture: continue
-    if "nonce" not in capture: continue
-    if "mac" not in capture: continue
+	_captures = load_captures()
+	print("getting next un-submitted capture")
+	print(_captures)
+	for capture in _captures:
+		# print("checking capture: ", capture)
+		try:
+			if VERSION_KEY not in capture: continue
+			if Version(capture.get("v")) < "1.0.0": continue
+			if CAPTURE_DATA_KEY not in capture: continue
+			capture_data = capture[CAPTURE_DATA_KEY]
+			if SERIAL_NO_KEY not in capture_data: continue
+			if NONCE_KEY not in capture_data: continue
+			if MAC_KEY not in capture_data: continue
+			if submission_check_capture(capture): continue
+			# print("got unsubmitted capture: ", capture)
+			return capture
+		except Exception as e:
+			print("failed to check capture: ", e)
+			pass
+	return None
 
-    if capture.get("mac") not in _submissions:
-      return capture
-  return None
+def submission_check_capture(capture: dict):
+	global _submissions
+	capture_data = capture.get(CAPTURE_DATA_KEY, {})
+	capture_mac = capture_data.get(MAC_KEY)
+	for submission in _submissions:
+		if submission.get(MAC_KEY) == capture_mac:
+			print("capture already submitted: ", capture_mac)
+			return True
+	return False
 
-def pop_capture(capture:dict):
-  global _captures
-  load_captures()
-  if len(_captures) >= 1 and _captures[0] == capture:
-    _submissions.append(capture.get("mac"))
-    save_submissions(_submissions)
-
-  url = "/api/badge/capture/"
+def submission_append_capture(capture: dict, response = None):
+	global _submissions
+	capture_data = capture.get(CAPTURE_DATA_KEY, {})
+	submission = {
+		MAC_KEY: capture_data.get(MAC_KEY),
+		"response": response
+	}
+	_submissions.append(submission)
+	save_submissions(_submissions)
 
 class CaptureResult:
-    SUCCESS = 1
-    AUTHENTICATION_FAILURE = -3
-    UNKNOWN_FAILURE = -2
-    ERROR = -1
+		SUCCESS = 1
+		AUTHENTICATION_FAILURE = -3
+		UNKNOWN_FAILURE = -2
+		ERROR = -1
 
 async def try_submit_capture(capture):
-  url = "/api/badge/capture/"
-  data = {"capture":{"sn": capture["sn"], "rand": capture["nonce"], "hmac": capture["mac"]}, "app_rev": app_version, "fw_rev": os.uname()[2]}
-  try:
-    response = await post(url, json=data)
-    if response.status_code == 200 or response.status_code == 201:
-      pop_capture(capture)
-      return CaptureResult.SUCCESS
-    if response.status_code == 403:
-      return CaptureResult.AUTHENTICATION_FAILURE
-    else:
-      return CaptureResult.UNKNOWN_FAILURE
-  except Exception as e:
-    return CaptureResult.ERROR
+	url = "/api/badge/capture/"
+	capture_data = capture.get(CAPTURE_DATA_KEY, {})
+	data = {"capture":{"sn": capture_data[SERIAL_NO_KEY], "rand": capture_data[NONCE_KEY], "hmac": capture_data[MAC_KEY]}, "app_rev": app_version.as_string(), "fw_rev": os.uname()[2]}
+	try:
+		response = await post(url, json=data)
+		resp_json = response.json()
+		submission_append_capture(capture, resp_json)
+		if response.status_code == 200 or response.status_code == 201:
+			return CaptureResult.SUCCESS
+		if response.status_code == 403:
+			return CaptureResult.AUTHENTICATION_FAILURE
+		else:
+			return CaptureResult.UNKNOWN_FAILURE
+	except Exception as e:
+		return CaptureResult.ERROR
 

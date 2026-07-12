@@ -11,6 +11,9 @@ class Version(tuple):
             return Version(version)
         else:
             raise ValueError("Invalid version type: {}".format(type(version)))
+        
+    def as_string(self):
+        return self.version_str
     
     def __lt__(self, other):
         other = Version.as_version(other)
