@@ -25,6 +25,7 @@ class Scene:
       text_height = 20*text_scale
       display_w = 140
 
+      import math
       if rot > math.pi/2:
         off = -display_w
         rot -= math.pi
