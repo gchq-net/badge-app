@@ -13,7 +13,7 @@ class GCHQMenuScene(Scene):
     BUTTON_TYPES["RIGHT"]: ("Login", -math.pi/6, lambda self: self.app.set_scene(OTPScene)), 
     #BUTTON_TYPES["CONFIRM"]: ("Me", math.pi/6, lambda self: self.app.set_scene(OTPScene)), 
     BUTTON_TYPES["CANCEL"]: ("Back", math.pi*7/6, lambda self: self.app.minimise()), 
-    BUTTON_TYPES["LEFT"]: ("Upload", math.pi*5/6, lambda self: self.app.set_scene(UploadScene)) 
+    BUTTON_TYPES["LEFT"]: ("Submit", math.pi*5/6, lambda self: self.app.set_scene(UploadScene)) 
   }
   async def background_task(self):
     return
