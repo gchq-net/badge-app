@@ -1,6 +1,9 @@
 from app import App
 
 class Scene:
+  ACTION_NAME = 0
+  ACTION_ROTATION = 1
+  ACTION_FN = 2
   def __init__(self, app):
     self.app = app
   # When this function returns it is assumed the Scene is over
